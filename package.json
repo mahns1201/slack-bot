@@ -4,9 +4,9 @@
   "private": true,
   "type": "commonjs",
   "scripts": {
-    "dev": "tsx src/index.ts",
+    "dev:jomalssaeng": "tsx src/bots/jomalssaeng.ts",
     "build": "tsc",
-    "start": "node dist/index.js"
+    "start:jomalssaeng": "node dist/bots/jomalssaeng.js > logs/jomalssaeng.log 2>&1"
   },
   "dependencies": {
     "@slack/bolt": "^4.2.1",
