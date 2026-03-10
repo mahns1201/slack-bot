@@ -1,0 +1,19 @@
+# Dependencies
+node_modules/
+
+# Production
+dist/
+
+# Logs
+logs/
+
+# IDEs
+.idea/
+
+# Enviroments
+.env
+
+# Agents
+AGENTS.md
+CLAUDE.md
+.claude/
