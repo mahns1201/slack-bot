@@ -2,14 +2,7 @@ import {App, LogLevel} from "@slack/bolt";
 import {WebClient} from "@slack/web-api";
 import {GoogleGenAI} from "@google/genai";
 import {Engine, PersonaConfig, Session} from "./types";
-import {
-  stripMention,
-  replyInThread,
-  replyErrorInThread,
-  postInThread,
-  updateMessage,
-  formatErrorText
-} from "./slack";
+import {stripMention, replyInThread, replyErrorInThread, postInThread, updateMessage, formatErrorText} from "./slack";
 import {buildTranscript, defaultParseReadIntent, defaultIsThreadBasedQuery} from "./transcript";
 import {askGemini} from "./gemini";
 import {askGeminiCli, GeminiCliOptions} from "./geminiCli";
@@ -71,9 +64,7 @@ export function createBot(persona: PersonaConfig, env: BotEnv) {
     userId: string | undefined
   ): Promise<void> {
     const progressTs = await postInThread(botClient, channelId, rootThreadTs, persona.systemText.working);
-    const prompt = session.cliSessionId
-      ? userAsk
-      : `${persona.buildSystemPrompt()}\n\n[질문]\n${userAsk}`;
+    const prompt = session.cliSessionId ? userAsk : `${persona.buildSystemPrompt()}\n\n[질문]\n${userAsk}`;
     const startedAt = Date.now();
 
     try {
@@ -150,13 +141,7 @@ export function createBot(persona: PersonaConfig, env: BotEnv) {
       const readIntent = parseReadIntent(userAsk);
 
       if (readIntent.shouldRead) {
-        const transcript = await buildTranscript(
-          botClient,
-          userClient,
-          channelId,
-          rootThreadTs,
-          readIntent.limit
-        );
+        const transcript = await buildTranscript(botClient, userClient, channelId, rootThreadTs, readIntent.limit);
 
         session.threadContext = transcript;
         session.lastReadLimit = readIntent.limit ?? "all";
@@ -205,8 +190,7 @@ export function createBot(persona: PersonaConfig, env: BotEnv) {
 
       const channelId = (event as {channel?: string}).channel;
       const threadTs =
-        (event as {thread_ts?: string; ts?: string}).thread_ts ??
-        (event as {thread_ts?: string; ts?: string}).ts;
+        (event as {thread_ts?: string; ts?: string}).thread_ts ?? (event as {thread_ts?: string; ts?: string}).ts;
 
       if (channelId && threadTs) {
         await replyErrorInThread(botClient, channelId, threadTs, error);

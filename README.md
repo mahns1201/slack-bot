@@ -53,15 +53,15 @@ Slack 멘션 이벤트
 
 ### 핵심 모듈 설명
 
-| 파일 | 역할 |
-|------|------|
-| `core/types.ts` | `Session`, `ChatTurn`, `PersonaConfig` 등 공통 타입 정의 |
-| `core/createBot.ts` | Slack Bolt 앱 초기화, 이벤트 핸들러, 세션 관리 (인메모리) |
-| `core/slack.ts` | 멘션 제거, 슬랙 텍스트 정제, 유저 이름 캐싱, 스레드 응답 |
-| `core/gemini.ts` | Gemini API 호출, 멀티턴 대화 포맷 구성 |
-| `core/transcript.ts` | 스레드 메시지 수집·포맷팅, 읽기 의도 파싱 |
-| `personas/jomalssaeng.ts` | 조말생 시스템 프롬프트 및 시스템 메시지 정의 |
-| `bots/jomalssaeng.ts` | 환경 변수 로드, 봇 인스턴스 생성 및 서버 시작 |
+| 파일                      | 역할                                                      |
+| ------------------------- | --------------------------------------------------------- |
+| `core/types.ts`           | `Session`, `ChatTurn`, `PersonaConfig` 등 공통 타입 정의  |
+| `core/createBot.ts`       | Slack Bolt 앱 초기화, 이벤트 핸들러, 세션 관리 (인메모리) |
+| `core/slack.ts`           | 멘션 제거, 슬랙 텍스트 정제, 유저 이름 캐싱, 스레드 응답  |
+| `core/gemini.ts`          | Gemini API 호출, 멀티턴 대화 포맷 구성                    |
+| `core/transcript.ts`      | 스레드 메시지 수집·포맷팅, 읽기 의도 파싱                 |
+| `personas/jomalssaeng.ts` | 조말생 시스템 프롬프트 및 시스템 메시지 정의              |
+| `bots/jomalssaeng.ts`     | 환경 변수 로드, 봇 인스턴스 생성 및 서버 시작             |
 
 ### 세션 관리
 
@@ -77,17 +77,17 @@ Slack 멘션 이벤트
 cp .env.sample .env
 ```
 
-| 변수명 | 필수 | 설명 |
-|--------|------|------|
-| `SLACK_BOT_TOKEN` | ✅ | Slack 봇 토큰 (`xoxb-...`) |
-| `SLACK_APP_TOKEN` | ✅ | Socket Mode 앱 토큰 (`xapp-...`, scope `connections:write`) |
-| `SLACK_USER_TOKEN` | - | 유저 토큰 (추가 API 접근 시) |
-| `GEMINI_API_KEY` | ✅ | Google Gemini API 키 |
-| `GEMINI_MODEL` | - | Gemini 모델 (기본값: `gemini-2.5-flash`) |
-| `ALLOWED_CHANNELS` | - | 허용할 채널 ID 목록 (쉼표 구분, 미설정 시 전체 허용) |
-| `ENGINE` | - | 응답 엔진 `api` (Gemini API) 또는 `cli` (로컬 Gemini CLI). 기본값 `api` |
-| `GEMINI_CLI_CWD` | `cli` 시 ✅ | Gemini CLI 실행 디렉터리 절대 경로 |
-| `GEMINI_CLI_TIMEOUT_MS` | - | CLI 턴당 제한 시간 (기본값: `180000`) |
+| 변수명                  | 필수        | 설명                                                                    |
+| ----------------------- | ----------- | ----------------------------------------------------------------------- |
+| `SLACK_BOT_TOKEN`       | ✅          | Slack 봇 토큰 (`xoxb-...`)                                              |
+| `SLACK_APP_TOKEN`       | ✅          | Socket Mode 앱 토큰 (`xapp-...`, scope `connections:write`)             |
+| `SLACK_USER_TOKEN`      | -           | 유저 토큰 (추가 API 접근 시)                                            |
+| `GEMINI_API_KEY`        | ✅          | Google Gemini API 키                                                    |
+| `GEMINI_MODEL`          | -           | Gemini 모델 (기본값: `gemini-2.5-flash`)                                |
+| `ALLOWED_CHANNELS`      | -           | 허용할 채널 ID 목록 (쉼표 구분, 미설정 시 전체 허용)                    |
+| `ENGINE`                | -           | 응답 엔진 `api` (Gemini API) 또는 `cli` (로컬 Gemini CLI). 기본값 `api` |
+| `GEMINI_CLI_CWD`        | `cli` 시 ✅ | Gemini CLI 실행 디렉터리 절대 경로                                      |
+| `GEMINI_CLI_TIMEOUT_MS` | -           | CLI 턴당 제한 시간 (기본값: `180000`)                                   |
 
 ## 실행
 

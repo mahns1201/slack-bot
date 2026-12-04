@@ -30,11 +30,7 @@ export async function getUserName(botClient: WebClient, userId: string): Promise
   try {
     const result = await botClient.users.info({user: userId});
     const profile = result.user?.profile;
-    const name =
-      profile?.display_name ||
-      profile?.real_name ||
-      result.user?.name ||
-      userId;
+    const name = profile?.display_name || profile?.real_name || result.user?.name || userId;
 
     userNameCache.set(userId, name);
     return name;
@@ -73,12 +69,7 @@ export async function postInThread(
   return result.ts;
 }
 
-export async function updateMessage(
-  botClient: WebClient,
-  channelId: string,
-  ts: string,
-  text: string
-): Promise<void> {
+export async function updateMessage(botClient: WebClient, channelId: string, ts: string, text: string): Promise<void> {
   const safeText = text.length > SLACK_TEXT_LIMIT ? `${text.slice(0, SLACK_TEXT_LIMIT)}\n...(이하 생략)` : text;
 
   await botClient.chat.update({

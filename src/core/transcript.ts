@@ -62,11 +62,7 @@ export function defaultParseReadIntent(text: string): ReadIntent {
     return {shouldRead: true, limit: Number(limitMatch[1])};
   }
 
-  if (
-    normalized.includes("전부 읽") ||
-    normalized.includes("모두 읽") ||
-    normalized.includes("전체 읽")
-  ) {
+  if (normalized.includes("전부 읽") || normalized.includes("모두 읽") || normalized.includes("전체 읽")) {
     return {shouldRead: true};
   }
 
