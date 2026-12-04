@@ -71,11 +71,5 @@ export function defaultParseReadIntent(text: string): ReadIntent {
 }
 
 export function defaultIsThreadBasedQuery(text: string): boolean {
-  return (
-    text.includes("요약") ||
-    text.includes("정리") ||
-    text.includes("결론") ||
-    text.includes("액션 아이템") ||
-    text.includes("핵심")
-  );
+  return text.includes("요약") || text.includes("정리") || text.includes("결론") || text.includes("핵심");
 }

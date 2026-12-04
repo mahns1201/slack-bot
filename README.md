@@ -22,7 +22,7 @@ slack-bot/
 │   ├── channels/               # 어디서 도나 (플랫폼 연결)
 │   │   ├── index.ts            # 채널 등록 목록
 │   │   └── slack/
-│   │       ├── app.ts          # Bolt 앱 초기화, 멘션 처리, 세션 관리 (인메모리)
+│   │       ├── app.ts          # Bolt 앱 초기화, 멘션 처리, 세션 관리
 │   │       ├── messages.ts     # 멘션 제거, 텍스트 정제, 유저 이름 캐싱, 스레드 응답
 │   │       ├── transcript.ts   # 스레드 메시지 수집·포맷팅, 읽기 의도 파싱
 │   │       └── types.ts        # Session, SlackReplyMessage
@@ -35,7 +35,7 @@ slack-bot/
 │       ├── types.ts            # Engine 인터페이스, ChatTurn
 │       └── gemini/
 │           ├── api.ts          # Gemini API (stateless, 대화 기록을 매 턴 전달)
-│           └── cli.ts          # 로컬 Gemini CLI (stateful, CLI 세션 ID 로 대화 이어감)
+│           └── cli.ts          # 로컬 Gemini CLI (stateful, 대화 키 → UUIDv5 세션 ID 로 대화 이어감)
 ├── dist/                       # TypeScript 컴파일 결과물
 ├── logs/                       # 실행 로그
 ├── .env                        # 환경 변수 (미포함)
@@ -54,16 +54,17 @@ createEngine()  →  startSlack(soul, engine)
 Slack 멘션 이벤트   ← 채널 허용 여부 확인
    ↓
 engine.stateful ?
-   ├─ 예 (gemini-cli)  : 진행 메시지 게시 → engine.ask(세션 ID) → 진행 메시지를 답으로 수정
+   ├─ 예 (gemini-cli)  : 진행 메시지 게시 → engine.ask(대화 키) → 진행 메시지를 답으로 수정
    └─ 아니오 (gemini-api): 읽기 의도 파악 → (조건부) 스레드 수집 → engine.ask(기록·문맥) → 스레드에 응답
 ```
 
 ### 세션 관리
 
-- 키: `teamId:channelId:threadTs`
-- 스레드별로 독립적인 대화 상태 유지 (인메모리, 재시작 시 초기화)
-- stateless 엔진: 최대 20턴 저장, 엔진에는 최근 6~8턴만 전달
-- stateful 엔진: 엔진이 돌려준 세션 ID 만 보관
+- 대화 키: `soulName:teamId:channelId:threadTs` (스레드 하나 = 대화 하나)
+- stateless 엔진 (gemini-api): 봇이 인메모리로 최대 20턴 저장, 엔진에는 최근 6~8턴만 전달. 재시작 시 초기화
+- stateful 엔진 (gemini-cli): 봇은 상태를 들지 않음. 대화 키를 UUIDv5 로 바꾼 값을 Gemini 세션 ID 로 써서 `--resume` 을 먼저 시도하고, 세션이 없으면 `--session-id` 로 새로 만듦. 같은 스레드는 항상 같은 세션 ID 가 되므로 봇을 재시작해도 이어짐
+  - 세션 파일 위치: `~/.gemini/tmp/<GEMINI_CLI_CWD 프로젝트>/chats/`. `GEMINI_CLI_CWD` 를 바꾸면 기존 스레드는 새 세션으로 시작
+  - `cli.ts` 의 `SESSION_NAMESPACE` 를 바꾸면 모든 대화가 끊기므로 고정
 
 ## 환경 변수 설정
 

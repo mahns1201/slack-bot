@@ -10,18 +10,23 @@ export type EngineRequest = {
   userAsk: string;
   history?: ChatTurn[];
   threadContext?: string;
-  sessionId?: string;
+  // stateful 엔진이 대화를 구분하는 키. 같은 키면 같은 대화로 이어간다
+  conversationKey?: string;
+  // 새 대화가 확실할 때 true. 엔진이 이어 쓰기 시도를 건너뛴다
+  isNewConversation?: boolean;
 };
 
 export type EngineReply = {
   text: string;
   sessionId?: string;
+  // 기존 대화를 이어 썼으면 true
+  resumed?: boolean;
   toolCalls?: Record<string, number>;
 };
 
 export interface Engine {
   readonly name: string;
-  // true 면 엔진이 sessionId 로 대화를 직접 이어간다. 호출부는 history 를 넘기지 않고 sessionId 만 보관한다
+  // true 면 엔진이 conversationKey 로 대화를 직접 이어간다. 호출부는 history 를 넘기지 않고 상태도 보관하지 않는다
   readonly stateful: boolean;
   ask(request: EngineRequest): Promise<EngineReply>;
 }

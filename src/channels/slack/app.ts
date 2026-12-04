@@ -21,6 +21,8 @@ export async function startSlack(soul: Soul, engine: Engine): Promise<void> {
   const userClient = config.userToken ? new WebClient(config.userToken) : null;
 
   const sessionStore = new Map<string, Session>();
+  // 처리 중인 대화 키. 한 프로세스 안에서만 유효하다
+  const inFlight = new Set<string>();
 
   const parseReadIntent = soul.parseReadIntent ?? defaultParseReadIntent;
   const isThreadBasedQuery = soul.isThreadBasedQuery ?? defaultIsThreadBasedQuery;
@@ -29,20 +31,22 @@ export async function startSlack(soul: Soul, engine: Engine): Promise<void> {
     return soul.formatError(describeError(error));
   }
 
+  // soul 을 앞에 붙여 같은 스레드에 다른 soul 봇이 있어도 대화가 섞이지 않게 한다
   function makeSessionKey(teamId: string, channelId: string, rootThreadTs: string): string {
-    return `${teamId}:${channelId}:${rootThreadTs}`;
+    return `${soul.name}:${teamId}:${channelId}:${rootThreadTs}`;
   }
 
-  // 엔진이 세션을 직접 이어가는 경우 (gemini-cli). 응답이 느려 진행 메시지를 먼저 올리고 결과로 고쳐 쓴다
+  // 엔진이 대화를 직접 이어가는 경우 (gemini-cli). 봇은 상태를 들지 않고 대화 키만 넘긴다
+  // 응답이 느려 진행 메시지를 먼저 올리고 결과로 고쳐 쓴다
   async function answerStateful(
     key: string,
-    session: Session,
+    isNewConversation: boolean,
     channelId: string,
     rootThreadTs: string,
     userAsk: string,
     userId: string | undefined
   ): Promise<void> {
-    const progressTs = await postInThread(botClient, channelId, rootThreadTs, soul.systemText.working);
+    const progressTs = await postInThread(botClient, channelId, rootThreadTs, soul.systemText.loading);
     const startedAt = Date.now();
 
     try {
@@ -50,9 +54,9 @@ export async function startSlack(soul: Soul, engine: Engine): Promise<void> {
         systemPrompt: soul.buildSystemPrompt(),
         primerReplies: soul.primerReplies,
         userAsk,
-        sessionId: session.engineSessionId
+        conversationKey: key,
+        isNewConversation
       });
-      sessionStore.set(key, {...session, engineSessionId: reply.sessionId});
 
       console.log(
         JSON.stringify({
@@ -61,7 +65,7 @@ export async function startSlack(soul: Soul, engine: Engine): Promise<void> {
           key,
           userId,
           sessionId: reply.sessionId,
-          resumed: Boolean(session.engineSessionId),
+          resumed: reply.resumed,
           durationMs: Date.now() - startedAt,
           toolCalls: reply.toolCalls
         })
@@ -133,36 +137,56 @@ export async function startSlack(soul: Soul, engine: Engine): Promise<void> {
 
       const userAsk = stripMention(event.text ?? "", botUserId) || soul.systemText.emptyMention;
       const key = makeSessionKey(teamId, channelId, rootThreadTs);
-      const session = sessionStore.get(key) ?? {history: []};
 
-      if (engine.stateful) {
-        const userId = "user" in event ? event.user : undefined;
-        await answerStateful(key, session, channelId, rootThreadTs, userAsk, userId);
+      // 같은 스레드에서 앞선 요청이 끝나기 전에 온 멘션은 처리하지 않는다. 세션·기록이 엇갈리는 것을 막는다
+      if (inFlight.has(key)) {
+        await replyInThread(botClient, channelId, rootThreadTs, soul.systemText.busy);
         return;
       }
 
-      const readIntent = parseReadIntent(userAsk);
+      inFlight.add(key);
+      try {
+        if (engine.stateful) {
+          const userId = "user" in event ? event.user : undefined;
+          // 스레드 밖 멘션은 이 메시지가 새 스레드의 루트라 새 대화가 확실하다
+          const isNewConversation = !event.thread_ts;
+          await answerStateful(key, isNewConversation, channelId, rootThreadTs, userAsk, userId);
+          return;
+        }
 
-      if (readIntent.shouldRead) {
-        session.threadContext = await buildTranscript(botClient, userClient, channelId, rootThreadTs, readIntent.limit);
-        session.lastReadLimit = readIntent.limit ?? "all";
+        const session = sessionStore.get(key) ?? {history: []};
 
-        const answer = await askStateless(session, soul.buildThreadReadPrompt(readIntent.limit), 8);
+        const readIntent = parseReadIntent(userAsk);
+
+        if (readIntent.shouldRead) {
+          session.threadContext = await buildTranscript(
+            botClient,
+            userClient,
+            channelId,
+            rootThreadTs,
+            readIntent.limit
+          );
+          session.lastReadLimit = readIntent.limit ?? "all";
+
+          const answer = await askStateless(session, soul.buildThreadReadPrompt(readIntent.limit), 8);
+          remember(key, session, userAsk, answer);
+          await replyInThread(botClient, channelId, rootThreadTs, answer);
+          return;
+        }
+
+        if (isThreadBasedQuery(userAsk) && !session.threadContext) {
+          const answer = soul.systemText.noThreadContext;
+          remember(key, session, userAsk, answer);
+          await replyInThread(botClient, channelId, rootThreadTs, answer);
+          return;
+        }
+
+        const answer = await askStateless(session, userAsk, 6);
         remember(key, session, userAsk, answer);
         await replyInThread(botClient, channelId, rootThreadTs, answer);
-        return;
+      } finally {
+        inFlight.delete(key);
       }
-
-      if (isThreadBasedQuery(userAsk) && !session.threadContext) {
-        const answer = soul.systemText.noThreadContext;
-        remember(key, session, userAsk, answer);
-        await replyInThread(botClient, channelId, rootThreadTs, answer);
-        return;
-      }
-
-      const answer = await askStateless(session, userAsk, 6);
-      remember(key, session, userAsk, answer);
-      await replyInThread(botClient, channelId, rootThreadTs, answer);
     } catch (error) {
       logger.error(error);
 

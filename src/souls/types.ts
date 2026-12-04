@@ -9,7 +9,9 @@ export type Soul = {
   systemText: {
     channelNotAllowed: string;
     noThreadContext: string;
-    working: string;
+    loading: string;
+    // 같은 스레드에서 앞선 요청을 처리하는 중에 새 멘션이 왔을 때 보내는 답
+    busy: string;
     // 엔진이 빈 답을 돌려줬을 때 대신 보내는 답
     emptyAnswer: string;
     // 내용 없이 멘션만 했을 때 엔진에 대신 보내는 요청

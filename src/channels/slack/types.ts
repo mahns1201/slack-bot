@@ -13,5 +13,4 @@ export type Session = {
   history: ChatTurn[];
   threadContext?: string;
   lastReadLimit?: number | "all";
-  engineSessionId?: string;
 };
