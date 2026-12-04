@@ -85,6 +85,9 @@ cp .env.sample .env
 | `GEMINI_API_KEY` | ✅ | Google Gemini API 키 |
 | `GEMINI_MODEL` | - | Gemini 모델 (기본값: `gemini-2.5-flash`) |
 | `ALLOWED_CHANNELS` | - | 허용할 채널 ID 목록 (쉼표 구분, 미설정 시 전체 허용) |
+| `ENGINE` | - | 응답 엔진 `api` (Gemini API) 또는 `cli` (로컬 Gemini CLI). 기본값 `api` |
+| `GEMINI_CLI_CWD` | `cli` 시 ✅ | Gemini CLI 실행 디렉터리 절대 경로 |
+| `GEMINI_CLI_TIMEOUT_MS` | - | CLI 턴당 제한 시간 (기본값: `180000`) |
 
 ## 실행
 

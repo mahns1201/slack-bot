@@ -21,6 +21,7 @@ export const jomalssaengPersona: PersonaConfig = {
   systemText: {
     channelNotAllowed: "이 채널에서는 신이 나설 수 없사옵니다. 윤허하여 주시옵소서.",
     noThreadContext:
-      "전하, 아직 앞선 내용을 읽어 들이지 못하였사옵니다. 먼저 '전부 읽으라' 또는 '위 10개만 읽으라' 하명하여 주시옵소서."
+      "전하, 아직 앞선 내용을 읽어 들이지 못하였사옵니다. 먼저 '전부 읽으라' 또는 '위 10개만 읽으라' 하명하여 주시옵소서.",
+    working: "전하, 신이 살펴보고 있사옵니다. 잠시만 기다려 주시옵소서."
   }
 };

@@ -1,10 +1,18 @@
 import {App, LogLevel} from "@slack/bolt";
 import {WebClient} from "@slack/web-api";
 import {GoogleGenAI} from "@google/genai";
-import {PersonaConfig, Session} from "./types";
-import {stripMention, replyInThread, replyErrorInThread} from "./slack";
+import {Engine, PersonaConfig, Session} from "./types";
+import {
+  stripMention,
+  replyInThread,
+  replyErrorInThread,
+  postInThread,
+  updateMessage,
+  formatErrorText
+} from "./slack";
 import {buildTranscript, defaultParseReadIntent, defaultIsThreadBasedQuery} from "./transcript";
 import {askGemini} from "./gemini";
+import {askGeminiCli, GeminiCliOptions} from "./geminiCli";
 
 type BotEnv = {
   slackBotToken: string;
@@ -13,6 +21,8 @@ type BotEnv = {
   geminiApiKey: string;
   geminiModel?: string;
   allowedChannels?: Set<string>;
+  engine?: Engine;
+  geminiCli?: GeminiCliOptions;
 };
 
 export function createBot(persona: PersonaConfig, env: BotEnv) {
@@ -22,8 +32,14 @@ export function createBot(persona: PersonaConfig, env: BotEnv) {
     slackUserToken,
     geminiApiKey,
     geminiModel = "gemini-2.5-flash",
-    allowedChannels = new Set<string>()
+    allowedChannels = new Set<string>(),
+    engine = "api",
+    geminiCli
   } = env;
+
+  if (engine === "cli" && !geminiCli) {
+    throw new Error("geminiCli options are required when engine is cli.");
+  }
 
   const app = new App({
     token: slackBotToken,
@@ -43,6 +59,62 @@ export function createBot(persona: PersonaConfig, env: BotEnv) {
 
   function makeSessionKey(teamId: string, channelId: string, rootThreadTs: string): string {
     return `${teamId}:${channelId}:${rootThreadTs}`;
+  }
+
+  async function answerWithCli(
+    options: GeminiCliOptions,
+    key: string,
+    session: Session,
+    channelId: string,
+    rootThreadTs: string,
+    userAsk: string,
+    userId: string | undefined
+  ): Promise<void> {
+    const progressTs = await postInThread(botClient, channelId, rootThreadTs, persona.systemText.working);
+    const prompt = session.cliSessionId
+      ? userAsk
+      : `${persona.buildSystemPrompt()}\n\n[질문]\n${userAsk}`;
+    const startedAt = Date.now();
+
+    try {
+      const result = await askGeminiCli(prompt, session.cliSessionId, options);
+      sessionStore.set(key, {...session, cliSessionId: result.sessionId});
+
+      console.log(
+        JSON.stringify({
+          event: "gemini_cli_turn",
+          key,
+          userId,
+          sessionId: result.sessionId,
+          resumed: Boolean(session.cliSessionId),
+          durationMs: Date.now() - startedAt,
+          toolCalls: result.toolCalls
+        })
+      );
+
+      const answer = result.response || "전하, 마땅한 답을 아뢰지 못하였사옵니다.";
+      if (progressTs) {
+        await updateMessage(botClient, channelId, progressTs, answer);
+      } else {
+        await replyInThread(botClient, channelId, rootThreadTs, answer);
+      }
+    } catch (error) {
+      console.error(
+        JSON.stringify({
+          event: "gemini_cli_error",
+          key,
+          userId,
+          durationMs: Date.now() - startedAt,
+          message: error instanceof Error ? error.message : String(error)
+        })
+      );
+
+      if (progressTs) {
+        await updateMessage(botClient, channelId, progressTs, formatErrorText(error));
+      } else {
+        await replyErrorInThread(botClient, channelId, rootThreadTs, error);
+      }
+    }
   }
 
   app.event("app_mention", async ({event, context, client, logger, body}) => {
@@ -68,6 +140,12 @@ export function createBot(persona: PersonaConfig, env: BotEnv) {
       const userAsk = stripMention(event.text ?? "", botUserId) || "말을 이어 아뢰라";
       const key = makeSessionKey(teamId, channelId, rootThreadTs);
       const session = sessionStore.get(key) ?? {history: []};
+
+      if (engine === "cli" && geminiCli) {
+        const userId = "user" in event ? event.user : undefined;
+        await answerWithCli(geminiCli, key, session, channelId, rootThreadTs, userAsk, userId);
+        return;
+      }
 
       const readIntent = parseReadIntent(userAsk);
 
@@ -139,7 +217,7 @@ export function createBot(persona: PersonaConfig, env: BotEnv) {
   return {
     start: async () => {
       await app.start();
-      console.log(`[${persona.buildSystemPrompt().slice(0, 20)}...] Socket mode app started`);
+      console.log(`[${persona.buildSystemPrompt().slice(0, 20)}...] Socket mode app started (engine: ${engine})`);
     }
   };
 }

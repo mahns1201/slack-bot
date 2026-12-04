@@ -56,18 +56,54 @@ export async function replyInThread(
   });
 }
 
+const SLACK_TEXT_LIMIT = 39000;
+
+export async function postInThread(
+  botClient: WebClient,
+  channelId: string,
+  threadTs: string,
+  text: string
+): Promise<string | undefined> {
+  const result = await botClient.chat.postMessage({
+    channel: channelId,
+    thread_ts: threadTs,
+    text
+  });
+
+  return result.ts;
+}
+
+export async function updateMessage(
+  botClient: WebClient,
+  channelId: string,
+  ts: string,
+  text: string
+): Promise<void> {
+  const safeText = text.length > SLACK_TEXT_LIMIT ? `${text.slice(0, SLACK_TEXT_LIMIT)}\n...(이하 생략)` : text;
+
+  await botClient.chat.update({
+    channel: channelId,
+    ts,
+    text: safeText
+  });
+}
+
+export function formatErrorText(error: unknown): string {
+  const errorMessage = error instanceof Error ? error.message : String(error);
+  const safeErrorMessage = errorMessage.replace(/```/g, "'''");
+
+  return `전하 하명하신 임무를 수행 중\n\`\`\`\n${safeErrorMessage}\n\`\`\`\n문제를 해결하지 못하여 완료하지 못하였사옵니다. 죽여주시옵소서.`;
+}
+
 export async function replyErrorInThread(
   botClient: WebClient,
   channelId: string,
   threadTs: string,
   error: unknown
 ): Promise<void> {
-  const errorMessage = error instanceof Error ? error.message : String(error);
-  const safeErrorMessage = errorMessage.replace(/```/g, "'''");
-
   await botClient.chat.postMessage({
     channel: channelId,
     thread_ts: threadTs,
-    text: `전하 하명하신 임무를 수행 중\n\`\`\`\n${safeErrorMessage}\n\`\`\`\n문제를 해결하지 못하여 완료하지 못하였사옵니다. 죽여주시옵소서.`
+    text: formatErrorText(error)
   });
 }

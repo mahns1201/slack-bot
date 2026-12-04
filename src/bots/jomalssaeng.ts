@@ -1,5 +1,7 @@
 import "dotenv/config";
+import {existsSync, statSync} from "node:fs";
 import {createBot} from "../core/createBot";
+import {Engine} from "../core/types";
 import {jomalssaengPersona} from "../personas/jomalssaeng";
 
 const {
@@ -8,13 +10,25 @@ const {
   SLACK_USER_TOKEN,
   GEMINI_API_KEY,
   GEMINI_MODEL,
-  ALLOWED_CHANNELS
+  ALLOWED_CHANNELS,
+  ENGINE,
+  GEMINI_CLI_CWD,
+  GEMINI_CLI_TIMEOUT_MS
 } = process.env;
 
 if (!SLACK_BOT_TOKEN || !SLACK_APP_TOKEN || !GEMINI_API_KEY) {
   throw new Error(
     "Missing required environment variables. SLACK_BOT_TOKEN, SLACK_APP_TOKEN, and GEMINI_API_KEY are required."
   );
+}
+
+const engine: Engine = (ENGINE || "api") as Engine;
+if (engine !== "api" && engine !== "cli") {
+  throw new Error(`ENGINE must be "api" or "cli": ${ENGINE}`);
+}
+
+if (engine === "cli" && (!GEMINI_CLI_CWD || !existsSync(GEMINI_CLI_CWD) || !statSync(GEMINI_CLI_CWD).isDirectory())) {
+  throw new Error(`GEMINI_CLI_CWD must be an existing directory when ENGINE=cli: ${GEMINI_CLI_CWD}`);
 }
 
 const allowedChannels = new Set(
@@ -30,7 +44,12 @@ const bot = createBot(jomalssaengPersona, {
   slackUserToken: SLACK_USER_TOKEN || undefined,
   geminiApiKey: GEMINI_API_KEY,
   geminiModel: GEMINI_MODEL || undefined,
-  allowedChannels
+  allowedChannels,
+  engine,
+  geminiCli:
+    engine === "cli" && GEMINI_CLI_CWD
+      ? {cwd: GEMINI_CLI_CWD, timeoutMs: Number(GEMINI_CLI_TIMEOUT_MS || 180000)}
+      : undefined
 });
 
 bot.start();

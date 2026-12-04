@@ -16,7 +16,10 @@ export type Session = {
   history: ChatTurn[];
   threadContext?: string;
   lastReadLimit?: number | "all";
+  cliSessionId?: string;
 };
+
+export type Engine = "api" | "cli";
 
 export type ReadIntent = {
   shouldRead: boolean;
@@ -28,6 +31,7 @@ export type PersonaConfig = {
   systemText: {
     channelNotAllowed: string;
     noThreadContext: string;
+    working: string;
   };
   parseReadIntent?: (text: string) => ReadIntent;
   isThreadBasedQuery?: (text: string) => boolean;
