@@ -8,28 +8,27 @@ import {askGemini} from "./gemini";
 
 type BotEnv = {
   slackBotToken: string;
-  slackSigningSecret: string;
+  slackAppToken: string;
   slackUserToken?: string;
   geminiApiKey: string;
   geminiModel?: string;
-  port?: number;
   allowedChannels?: Set<string>;
 };
 
 export function createBot(persona: PersonaConfig, env: BotEnv) {
   const {
     slackBotToken,
-    slackSigningSecret,
+    slackAppToken,
     slackUserToken,
     geminiApiKey,
     geminiModel = "gemini-2.5-flash",
-    port = 3000,
     allowedChannels = new Set<string>()
   } = env;
 
   const app = new App({
     token: slackBotToken,
-    signingSecret: slackSigningSecret,
+    appToken: slackAppToken,
+    socketMode: true,
     logLevel: LogLevel.INFO
   });
 
@@ -139,8 +138,8 @@ export function createBot(persona: PersonaConfig, env: BotEnv) {
 
   return {
     start: async () => {
-      await app.start(port);
-      console.log(`[${persona.buildSystemPrompt().slice(0, 20)}...] HTTP mode app started on port ${port}`);
+      await app.start();
+      console.log(`[${persona.buildSystemPrompt().slice(0, 20)}...] Socket mode app started`);
     }
   };
 }

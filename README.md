@@ -80,11 +80,10 @@ cp .env.sample .env
 | 변수명 | 필수 | 설명 |
 |--------|------|------|
 | `SLACK_BOT_TOKEN` | ✅ | Slack 봇 토큰 (`xoxb-...`) |
-| `SLACK_SIGNING_SECRET` | ✅ | Slack 앱 서명 시크릿 |
+| `SLACK_APP_TOKEN` | ✅ | Socket Mode 앱 토큰 (`xapp-...`, scope `connections:write`) |
 | `SLACK_USER_TOKEN` | - | 유저 토큰 (추가 API 접근 시) |
 | `GEMINI_API_KEY` | ✅ | Google Gemini API 키 |
 | `GEMINI_MODEL` | - | Gemini 모델 (기본값: `gemini-2.5-flash`) |
-| `PORT` | - | 서버 포트 (기본값: `3000`) |
 | `ALLOWED_CHANNELS` | - | 허용할 채널 ID 목록 (쉼표 구분, 미설정 시 전체 허용) |
 
 ## 실행
