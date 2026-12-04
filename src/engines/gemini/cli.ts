@@ -1,12 +1,13 @@
 import {execFile} from "node:child_process";
 import {randomUUID} from "node:crypto";
+import {Engine} from "../types";
 
-export type GeminiCliOptions = {
+export type GeminiCliConfig = {
   cwd: string;
   timeoutMs: number;
 };
 
-export type GeminiCliResult = {
+type GeminiCliResult = {
   sessionId: string;
   response: string;
   toolCalls: Record<string, number>;
@@ -21,10 +22,24 @@ type GeminiCliJson = {
 
 const MAX_BUFFER = 10 * 1024 * 1024;
 
-export async function askGeminiCli(
+export function createGeminiCliEngine(config: GeminiCliConfig): Engine {
+  return {
+    name: "gemini-cli",
+    stateful: true,
+    async ask(request) {
+      // 시스템 프롬프트는 새 세션의 첫 턴에만 붙인다. 이후 턴은 CLI 세션이 문맥을 이어간다
+      const prompt = request.sessionId ? request.userAsk : `${request.systemPrompt}\n\n[질문]\n${request.userAsk}`;
+      const result = await askGeminiCli(prompt, request.sessionId, config);
+
+      return {text: result.response, sessionId: result.sessionId, toolCalls: result.toolCalls};
+    }
+  };
+}
+
+async function askGeminiCli(
   prompt: string,
   sessionId: string | undefined,
-  options: GeminiCliOptions
+  options: GeminiCliConfig
 ): Promise<GeminiCliResult> {
   const id = sessionId ?? randomUUID();
   const args = [
@@ -54,7 +69,7 @@ export async function askGeminiCli(
   };
 }
 
-function runGemini(args: string[], options: GeminiCliOptions): Promise<string> {
+function runGemini(args: string[], options: GeminiCliConfig): Promise<string> {
   return new Promise((resolve, reject) => {
     const child = execFile(
       "gemini",

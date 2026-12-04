@@ -79,22 +79,8 @@ export async function updateMessage(botClient: WebClient, channelId: string, ts:
   });
 }
 
-export function formatErrorText(error: unknown): string {
+// 오류 메시지를 슬랙 코드 블록 안에 넣어도 깨지지 않게 ``` 를 바꿔 둔다
+export function describeError(error: unknown): string {
   const errorMessage = error instanceof Error ? error.message : String(error);
-  const safeErrorMessage = errorMessage.replace(/```/g, "'''");
-
-  return `전하 하명하신 임무를 수행 중\n\`\`\`\n${safeErrorMessage}\n\`\`\`\n문제를 해결하지 못하여 완료하지 못하였사옵니다. 죽여주시옵소서.`;
-}
-
-export async function replyErrorInThread(
-  botClient: WebClient,
-  channelId: string,
-  threadTs: string,
-  error: unknown
-): Promise<void> {
-  await botClient.chat.postMessage({
-    channel: channelId,
-    thread_ts: threadTs,
-    text: formatErrorText(error)
-  });
+  return errorMessage.replace(/```/g, "'''");
 }

@@ -4,13 +4,14 @@
   "private": true,
   "type": "commonjs",
   "scripts": {
-    "dev:jomalssaeng": "tsx src/bots/jomalssaeng.ts",
     "build": "tsc",
-    "start:jomalssaeng": "node dist/bots/jomalssaeng.js > logs/jomalssaeng.log 2>&1",
-    "lint": "eslint .",
+    "dev:jomalssaeng": "tsx src/main.ts --channel=slack --soul=jomalssaeng",
+    "start:jomalssaeng": "node dist/main.js --channel=slack --soul=jomalssaeng > logs/jomalssaeng.log 2>&1",
+    "lint:varify": "eslint .",
     "lint:fix": "eslint . --fix",
-    "format": "prettier --check .",
+    "format:varify": "prettier --check .",
     "format:fix": "prettier --write .",
+    "varify": "tsc --noEmit && yarn lint:varify && yarn format:varify",
     "fix": "tsc --noEmit && yarn lint:fix && yarn format:fix"
   },
   "dependencies": {

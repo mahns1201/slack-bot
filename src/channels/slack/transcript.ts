@@ -1,6 +1,7 @@
 import {WebClient} from "@slack/web-api";
-import {SlackReplyMessage, ReadIntent} from "./types";
-import {cleanSlackText, getUserName} from "./slack";
+import {ReadIntent} from "../../souls/types";
+import {SlackReplyMessage} from "./types";
+import {cleanSlackText, getUserName} from "./messages";
 
 export async function fetchThreadMessages(
   botClient: WebClient,

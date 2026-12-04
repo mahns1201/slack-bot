@@ -12,19 +12,30 @@ Node.js + TypeScript 기반의 페르소나 슬랙 AI 봇 프레임워크입니�
 
 ## 디렉터리 구조
 
+봇 하나는 세 축의 조합입니다. 어디서 도는지 (channel), 누구로 말하는지 (soul), 무엇으로 생각하는지 (engine).
+
 ```
 slack-bot/
 ├── src/
-│   ├── bots/                   # 봇 진입점 (페르소나 별로 파일 추가)
-│   │   └── jomalssaeng.ts      # 조말생 봇 실행 진입점
-│   ├── core/                   # 공통 핵심 모듈
-│   │   ├── types.ts            # TypeScript 타입 정의
-│   │   ├── createBot.ts        # 봇 팩토리 & Slack 이벤트 핸들러
-│   │   ├── slack.ts            # Slack 유틸리티 함수
-│   │   ├── gemini.ts           # Google Gemini AI 연동
-│   │   └── transcript.ts       # 스레드 메시지 트랜스크립트 빌더
-│   └── personas/               # 봇 페르소나 설정
-│       └── jomalssaeng.ts      # 조말생 페르소나 프롬프트 & 설정
+│   ├── main.ts                 # 실행 진입점. --channel, --soul 인자로 조합 선택
+│   ├── config.ts               # .env 로드·검증 (채널별·엔진별 설정)
+│   ├── channels/               # 어디서 도나 (플랫폼 연결)
+│   │   ├── index.ts            # 채널 등록 목록
+│   │   └── slack/
+│   │       ├── app.ts          # Bolt 앱 초기화, 멘션 처리, 세션 관리 (인메모리)
+│   │       ├── messages.ts     # 멘션 제거, 텍스트 정제, 유저 이름 캐싱, 스레드 응답
+│   │       ├── transcript.ts   # 스레드 메시지 수집·포맷팅, 읽기 의도 파싱
+│   │       └── types.ts        # Session, SlackReplyMessage
+│   ├── souls/                  # 누구로 말하나 (페르소나)
+│   │   ├── index.ts            # 페르소나 등록 목록
+│   │   ├── types.ts            # Soul, ReadIntent
+│   │   └── jomalssaeng.ts      # 조말생 프롬프트와 말투 문구 (시스템 메시지·오류·빈 답 등)
+│   └── engines/                # 무엇으로 생각하나 (LLM)
+│       ├── index.ts            # ENGINE 설정으로 엔진 생성
+│       ├── types.ts            # Engine 인터페이스, ChatTurn
+│       └── gemini/
+│           ├── api.ts          # Gemini API (stateless, 대화 기록을 매 턴 전달)
+│           └── cli.ts          # 로컬 Gemini CLI (stateful, CLI 세션 ID 로 대화 이어감)
 ├── dist/                       # TypeScript 컴파일 결과물
 ├── logs/                       # 실행 로그
 ├── .env                        # 환경 변수 (미포함)
@@ -36,38 +47,23 @@ slack-bot/
 ## 아키텍처 개요
 
 ```
-Slack 멘션 이벤트
-       ↓
-  createBot()          ← 채널 허용 여부 확인
-       ↓
-  의도 파악            ← "읽기" 요청 / 요약/정리 키워드 감지
-       ↓
-  트랜스크립트 수집     ← (조건부) fetchThreadMessages()
-       ↓
-  Gemini 프롬프트 구성  ← 페르소나 + 대화 히스토리 + 스레드 컨텍스트
-       ↓
-  askGemini()
-       ↓
-  스레드에 응답 포스팅
+main.ts   ← --channel, --soul 인자 + ENGINE 설정
+   ↓
+createEngine()  →  startSlack(soul, engine)
+   ↓
+Slack 멘션 이벤트   ← 채널 허용 여부 확인
+   ↓
+engine.stateful ?
+   ├─ 예 (gemini-cli)  : 진행 메시지 게시 → engine.ask(세션 ID) → 진행 메시지를 답으로 수정
+   └─ 아니오 (gemini-api): 읽기 의도 파악 → (조건부) 스레드 수집 → engine.ask(기록·문맥) → 스레드에 응답
 ```
-
-### 핵심 모듈 설명
-
-| 파일                      | 역할                                                      |
-| ------------------------- | --------------------------------------------------------- |
-| `core/types.ts`           | `Session`, `ChatTurn`, `PersonaConfig` 등 공통 타입 정의  |
-| `core/createBot.ts`       | Slack Bolt 앱 초기화, 이벤트 핸들러, 세션 관리 (인메모리) |
-| `core/slack.ts`           | 멘션 제거, 슬랙 텍스트 정제, 유저 이름 캐싱, 스레드 응답  |
-| `core/gemini.ts`          | Gemini API 호출, 멀티턴 대화 포맷 구성                    |
-| `core/transcript.ts`      | 스레드 메시지 수집·포맷팅, 읽기 의도 파싱                 |
-| `personas/jomalssaeng.ts` | 조말생 시스템 프롬프트 및 시스템 메시지 정의              |
-| `bots/jomalssaeng.ts`     | 환경 변수 로드, 봇 인스턴스 생성 및 서버 시작             |
 
 ### 세션 관리
 
 - 키: `teamId:channelId:threadTs`
-- 스레드별로 독립적인 대화 히스토리 유지
-- 최대 20턴 저장, Gemini에는 최근 6~8턴만 전달
+- 스레드별로 독립적인 대화 상태 유지 (인메모리, 재시작 시 초기화)
+- stateless 엔진: 최대 20턴 저장, 엔진에는 최근 6~8턴만 전달
+- stateful 엔진: 엔진이 돌려준 세션 ID 만 보관
 
 ## 환경 변수 설정
 
@@ -82,7 +78,7 @@ cp .env.sample .env
 | `SLACK_BOT_TOKEN`       | ✅          | Slack 봇 토큰 (`xoxb-...`)                                              |
 | `SLACK_APP_TOKEN`       | ✅          | Socket Mode 앱 토큰 (`xapp-...`, scope `connections:write`)             |
 | `SLACK_USER_TOKEN`      | -           | 유저 토큰 (추가 API 접근 시)                                            |
-| `GEMINI_API_KEY`        | ✅          | Google Gemini API 키                                                    |
+| `GEMINI_API_KEY`        | `api` 시 ✅ | Google Gemini API 키 (`cli` 는 CLI 가 이 환경 변수를 그대로 물려받음)   |
 | `GEMINI_MODEL`          | -           | Gemini 모델 (기본값: `gemini-2.5-flash`)                                |
 | `ALLOWED_CHANNELS`      | -           | 허용할 채널 ID 목록 (쉼표 구분, 미설정 시 전체 허용)                    |
 | `ENGINE`                | -           | 응답 엔진 `api` (Gemini API) 또는 `cli` (로컬 Gemini CLI). 기본값 `api` |
@@ -95,20 +91,24 @@ cp .env.sample .env
 
 ```bash
 yarn dev:jomalssaeng
+# 같은 동작
+npx tsx src/main.ts --channel=slack --soul=jomalssaeng
 ```
 
 ### 프로덕션
 
 ```bash
 yarn build
-yarn start:jomalssaeng
+yarn start:jomalssaeng   # logs/jomalssaeng.log 에 기록
 ```
 
-## 새 봇 페르소나 추가하기
+진입점은 `src/main.ts` 하나이고, `--channel` 로 플랫폼을, `--soul` 로 페르소나를 고릅니다. 엔진은 `.env` 의 `ENGINE` 으로 고릅니다. 인자가 빠지거나 등록되지 않은 이름이면 사용법을 출력하고 종료합니다.
 
-1. `src/personas/새봇이름.ts` 생성 — `PersonaConfig` 타입에 맞게 프롬프트 작성
-2. `src/bots/새봇이름.ts` 생성 — 환경 변수 로드 후 `createBot()` 호출
-3. `package.json`에 `dev:새봇이름`, `start:새봇이름` 스크립트 추가
+## 확장하기
+
+- 새 페르소나: `src/souls/이름.ts` 에 `Soul` 객체를 만들고 `src/souls/index.ts` 에 등록합니다. 필요하면 `package.json` 에 `dev:이름`, `start:이름` 스크립트를 추가합니다.
+- 새 채널: `src/channels/이름/app.ts` 에 `(soul, engine) => Promise<void>` 시작 함수를 만들고 `src/channels/index.ts` 에 등록합니다. 설정은 `config.ts` 에 `load이름Config()` 로 추가합니다.
+- 새 엔진: `src/engines/제공사/` 에 `Engine` 인터페이스 구현을 만들고 `config.ts` 의 `EngineConfig` 와 `src/engines/index.ts` 의 `createEngine` 에 추가합니다.
 
 ## 기술 스택
 
